@@ -231,17 +231,12 @@ For SaaS or multi-tenant usage, please contact for commercial licensing:
 If you find this project useful, please consider:
 
 - ⭐ **Give it a star** on GitHub - it helps others discover the project!
-- ☕ **Buy me a coffee** if it saved you time or money:
-  - [Ko-fi](https://ko-fi.com/yourusername)
-  - [GitHub Sponsors](https://github.com/sponsors/pkusnail)
-  - [Buy Me a Coffee](https://www.buymeacoffee.com/yourusername)
 
 Your support helps keep this project maintained and improved! 🙏
 
 ## 📬 Contact
 
 - GitHub Issues: [github.com/pkusnail/llm-universal-proxy/issues](https://github.com/pkusnail/llm-universal-proxy/issues)
-- Discord: [Join our community](https://discord.gg/yourinvite)
 
 ---
 
