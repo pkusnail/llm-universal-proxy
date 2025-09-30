@@ -98,11 +98,6 @@ docker build -f docker/Dockerfile -t llm-universal-proxy .
 docker run -p 8000:8000 llm-universal-proxy
 ```
 
-### Using pip
-```bash
-pip install llm-universal-proxy
-llm-universal-proxy --port 8000
-```
 
 ### From source
 ```bash
@@ -111,7 +106,7 @@ cd llm-universal-proxy
 pip install -e .
 python -m src.main
 # Or use the start script
-./start.sh
+./script/start.sh
 ```
 
 ## 🔧 Configuration
