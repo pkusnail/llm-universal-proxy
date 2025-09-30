@@ -190,15 +190,28 @@ llm-universal-proxy/
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) for details.
+We welcome contributions! Please read our [Contributing Guide](CONTRIBUTING.md) and [Development Guide](DEVELOPMENT.md) for details.
+
+### Quick Start for Contributors
 
 ```bash
-# Development setup
-git clone https://github.com/yourusername/llm-universal-proxy
+# 1. Clone and enter the project
+git clone https://github.com/pkusnail/llm-universal-proxy
 cd llm-universal-proxy
-pip install -e ".[dev]"
-pytest
+
+# 2. Create and activate virtual environment (REQUIRED!)
+python3 -m venv env
+source env/bin/activate  # On Windows: env\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Run tests (MUST PASS before PR!)
+python -m src.main  # In terminal 1
+python tests/test_claude_code_api.py  # In terminal 2
 ```
+
+**⚠️ Important**: All tests MUST pass before submitting a PR. See [DEVELOPMENT.md](DEVELOPMENT.md) for detailed setup instructions.
 
 ## 📄 License
 
