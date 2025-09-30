@@ -1,39 +1,38 @@
 #!/bin/bash
 
-# 启动脚本 - Claude-Qwen 代理服务器
+# Start script - Claude-OpenAI Proxy Server
 
 echo "========================================="
-echo "Claude-Qwen Proxy Server"
+echo "LLM Universal Proxy"
 echo "========================================="
 
-# 检查是否在虚拟环境中
+# Check if in virtual environment
 if [ -z "$VIRTUAL_ENV" ]; then
-    echo "激活虚拟环境..."
+    echo "Activating virtual environment..."
     source venv/bin/activate
 fi
 
-# 检查依赖是否已安装
-echo "检查依赖..."
+# Check if dependencies are installed
+echo "Checking dependencies..."
 pip show fastapi > /dev/null 2>&1
 if [ $? -ne 0 ]; then
-    echo "安装依赖..."
+    echo "Installing dependencies..."
     pip install -r requirements.txt
 fi
 
-# 显示配置
+# Display configuration
 echo ""
-echo "当前配置:"
-echo "QWEN_ENDPOINT: ${QWEN_ENDPOINT:-http://192.168.14.244:8013/v1}"
-echo "QWEN_MODEL: ${QWEN_MODEL:-Qwen3-Omni-30B-A3B-Thinking}"
-echo "PROXY_PORT: ${PROXY_PORT:-8080}"
+echo "Current configuration:"
+echo "TARGET_PROVIDER: ${TARGET_PROVIDER:-auto}"
+echo "PROXY_PORT: ${PROXY_PORT:-8000}"
 echo ""
 
-# 启动服务器
-echo "启动代理服务器..."
-echo "访问地址: http://localhost:${PROXY_PORT:-8080}"
+# Start server
+echo "Starting proxy server..."
+echo "Access at: http://localhost:${PROXY_PORT:-8000}"
 echo ""
-echo "按 Ctrl+C 停止服务器"
+echo "Press Ctrl+C to stop the server"
 echo "========================================="
 
-# 启动服务器（带热重载，适合开发）
-uvicorn proxy_server:app --host 0.0.0.0 --port ${PROXY_PORT:-8080} --reload
+# Start server with hot reload (for development)
+uvicorn src.main:app --host 0.0.0.0 --port ${PROXY_PORT:-8000} --reload

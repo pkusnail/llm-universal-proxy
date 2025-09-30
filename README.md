@@ -67,7 +67,7 @@ docker run -p 8000:8000 \
 
 ### Using Docker (Recommended)
 ```bash
-docker pull ghcr.io/yourusername/llm-universal-proxy:latest
+docker pull ghcr.io/pkusnail/llm-universal-proxy:latest
 docker run -p 8000:8000 llm-universal-proxy
 ```
 
@@ -79,10 +79,12 @@ llm-universal-proxy --port 8000
 
 ### From source
 ```bash
-git clone https://github.com/yourusername/llm-universal-proxy
+git clone https://github.com/pkusnail/llm-universal-proxy
 cd llm-universal-proxy
 pip install -e .
-python -m llm_universal_proxy
+python -m src.main
+# Or use the start script
+./start.sh
 ```
 
 ## 🔧 Configuration
@@ -149,6 +151,28 @@ message = client.messages.create(
 )
 ```
 
+## 📁 Project Structure
+
+```
+llm-universal-proxy/
+├── src/                    # Source code
+│   ├── __init__.py
+│   └── main.py            # Main proxy server
+├── tests/                  # Test suite
+│   ├── __init__.py
+│   ├── test_proxy.py      # Basic tests
+│   └── test_scenarios.py  # Integration tests
+├── docker-compose.yml      # Docker Compose configuration
+├── Dockerfile             # Docker image definition
+├── requirements.txt       # Python dependencies
+├── setup.py              # Package configuration
+├── start.sh              # Development start script
+├── quickstart.sh         # Quick setup script
+├── .env.example          # Environment variables template
+├── LICENSE               # MIT License
+└── README.md            # This file
+```
+
 ## 🗺️ Roadmap
 
 - [x] Core proxy architecture
@@ -178,7 +202,23 @@ pytest
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) file for details.
+This project is licensed under the **Elastic License 2.0** - see [LICENSE](LICENSE) file for details.
+
+### ✅ Allowed
+- Use internally within your organization
+- Modify and customize for your needs
+- Distribute and share the code
+- Use in production environments
+
+### ❌ Not Allowed
+- Offering as a managed service (SaaS) to others
+- Providing multi-tenant proxy service without permission
+- Circumventing any license key functionality
+
+### 💼 Commercial Licensing
+For SaaS or multi-tenant usage, please contact for commercial licensing:
+- Email: seahkweehwatony@gmail.com
+- Subject: LLM Universal Proxy Commercial License
 
 ## 🙏 Acknowledgments
 
