@@ -26,15 +26,17 @@ LLM Universal Proxy acts as a transparent translation layer, allowing any LLM cl
 
 ## 🚦 Supported Translations
 
-| From → To | OpenAI | Anthropic | Google | Qwen | Ollama |
-|-----------|---------|-----------|---------|------|---------|
-| **OpenAI** | ✅ | ✅ | 🚧 | 🚧 | 🚧 |
-| **Anthropic** | ✅ | ✅ | 🚧 | 🚧 | 🚧 |
-| **Google** | 🚧 | 🚧 | ✅ | 🚧 | 🚧 |
-| **Qwen** | 🚧 | 🚧 | 🚧 | ✅ | 🚧 |
-| **Ollama** | 🚧 | 🚧 | 🚧 | 🚧 | ✅ |
+| From → To | OpenAI | Anthropic | Google | Qwen/vLLM | Ollama | Other OpenAI-Compatible |
+|-----------|---------|-----------|---------|-----------|---------|------------------------|
+| **OpenAI SDK** | ✅ | ✅ | 🚧 | ✅ | ✅ | ✅ |
+| **Anthropic SDK/Claude Code** | ✅ | ✅ | 🚧 | ✅ | ✅ | ✅ |
+| **Google SDK** | 🚧 | 🚧 | ✅ | 🚧 | 🚧 | 🚧 |
+| **Qwen Native** | 🚧 | 🚧 | 🚧 | ✅ | 🚧 | 🚧 |
+| **Ollama Native** | 🚧 | 🚧 | 🚧 | 🚧 | ✅ | 🚧 |
 
 ✅ Supported | 🚧 In Development | 📋 Planned
+
+**Note:** Any OpenAI-compatible API (including vLLM-served models) works with both OpenAI SDK and Anthropic SDK/Claude Code clients.
 
 ## 🎬 Quick Start
 
@@ -54,6 +56,27 @@ docker run -p 8000:8000 \
   llm-universal-proxy
 ```
 
+### Use Claude Code with Qwen models (vLLM):
+
+**Step 1: Start the proxy server**
+```bash
+# Configure proxy to point to your vLLM/Qwen server
+export TARGET_PROVIDER=custom
+export CUSTOM_ENDPOINT=http://your-vllm-server:8000/v1
+export CUSTOM_MODEL=Qwen/Qwen2.5-72B-Instruct
+python -m src.main
+```
+
+**Step 2: Configure and use Claude Code**
+```bash
+# Point Claude Code to the proxy (IMPORTANT: Use ANTHROPIC_BASE_URL, not ANTHROPIC_API_BASE!)
+export ANTHROPIC_BASE_URL=http://localhost:8000
+export ANTHROPIC_API_KEY=dummy-key
+
+# Now Claude Code uses your Qwen model!
+claude "Hello, who are you?"
+```
+
 ### Use Claude Code with local models (Ollama):
 ```bash
 docker run -p 8000:8000 \
@@ -67,7 +90,11 @@ docker run -p 8000:8000 \
 
 ### Using Docker (Recommended)
 ```bash
-docker pull ghcr.io/pkusnail/llm-universal-proxy:latest
+# Using docker-compose (recommended)
+docker-compose -f docker/docker-compose.yml up -d
+
+# Or build and run manually
+docker build -f docker/Dockerfile -t llm-universal-proxy .
 docker run -p 8000:8000 llm-universal-proxy
 ```
 
@@ -89,31 +116,30 @@ python -m src.main
 
 ## 🔧 Configuration
 
-Configure via environment variables or `config.yaml`:
+Configure via environment variables (`.env` file):
 
-```yaml
-# config.yaml
-server:
-  port: 8000
-  host: 0.0.0.0
+```bash
+# Proxy settings
+PORT=8000
+LOG_LEVEL=INFO
 
-providers:
-  openai:
-    api_key: ${OPENAI_API_KEY}
-    base_url: https://api.openai.com/v1
-  
-  anthropic:
-    api_key: ${ANTHROPIC_API_KEY}
-    base_url: https://api.anthropic.com
-  
-  google:
-    api_key: ${GOOGLE_API_KEY}
-    base_url: https://generativelanguage.googleapis.com
+# Routing configuration
+TARGET_PROVIDER=custom  # Options: anthropic, openai, custom, auto
 
-routing:
-  default_provider: openai
-  auto_detect: true
+# For custom models (vLLM, Qwen, Ollama, etc.)
+CUSTOM_ENDPOINT=http://your-vllm-server:8000/v1
+CUSTOM_MODEL=Qwen/Qwen2.5-72B-Instruct
+CUSTOM_API_KEY=  # Optional, if your server requires authentication
+
+# For cloud providers (optional)
+ANTHROPIC_API_KEY=sk-ant-...  # If routing to Anthropic
+OPENAI_API_KEY=sk-...         # If routing to OpenAI
 ```
+
+**Important for Claude Code users:**
+- Must use `ANTHROPIC_BASE_URL` (not `ANTHROPIC_API_BASE`)
+- Set to `http://localhost:8000` to point to proxy
+- `ANTHROPIC_API_KEY` can be any non-empty value when using proxy
 
 ## 📚 Usage Examples
 
@@ -161,26 +187,40 @@ llm-universal-proxy/
 ├── tests/                  # Test suite
 │   ├── __init__.py
 │   ├── test_proxy.py      # Basic tests
+│   ├── test_claude_code_api.py  # Claude Code integration tests
 │   └── test_scenarios.py  # Integration tests
-├── docker-compose.yml      # Docker Compose configuration
-├── Dockerfile             # Docker image definition
-├── requirements.txt       # Python dependencies
-├── setup.py              # Package configuration
-├── start.sh              # Development start script
-├── quickstart.sh         # Quick setup script
-├── .env.example          # Environment variables template
-├── LICENSE               # MIT License
-└── README.md            # This file
+├── docker/                # Docker configuration
+│   ├── docker-compose.yml # Docker Compose configuration
+│   └── Dockerfile        # Docker image definition
+├── docs/                  # Documentation
+│   ├── QUICKSTART.md     # Quick start guide
+│   ├── CLAUDE_CODE_SETUP.md  # Claude Code setup guide
+│   └── MEDIUM.md         # Technical deep dive
+├── examples/             # Usage examples
+│   ├── chat_client.py   # Example chat client
+│   └── test-claude-proxy.sh  # Test script
+├── scripts/              # Utility scripts
+│   ├── start.sh         # Development start script
+│   └── quickstart.sh    # Quick setup script
+├── logs/                 # Application logs
+├── requirements.txt      # Python dependencies
+├── .env.example         # Environment variables template
+├── LICENSE              # Elastic License 2.0
+├── CONTRIBUTING.md      # Contribution guidelines
+├── DEVELOPMENT.md       # Development guide
+└── README.md           # This file
 ```
 
 ## 🗺️ Roadmap
 
 - [x] Core proxy architecture
 - [x] OpenAI ↔ Anthropic translation
+- [x] Claude Code → Custom model support (vLLM/Qwen)
+- [x] Environment-based configuration
+- [x] Request/response logging
+- [x] System prompt capture and analysis
 - [ ] Streaming support for all providers
 - [ ] Google Gemini support
-- [ ] Qwen support
-- [ ] Ollama/local model support
 - [ ] Request caching layer
 - [ ] Load balancing across providers
 - [ ] Web UI for monitoring
