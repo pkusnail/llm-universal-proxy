@@ -7,6 +7,7 @@ import os
 import json
 import asyncio
 import logging
+import time
 from typing import AsyncIterator, Dict, Any, List, Optional, Union
 from datetime import datetime
 from enum import Enum
@@ -17,15 +18,57 @@ from fastapi.middleware.cors import CORSMiddleware
 import httpx
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from logging.handlers import RotatingFileHandler
 
 # Load environment variables
 load_dotenv()
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+# Configure logging (console + rotating file handlers)
+LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO').upper()
+LOG_DIR = os.getenv('LOG_DIR', 'logs')
+APP_LOG_FILE = os.getenv('APP_LOG_FILE', 'proxy.log')
+ACCESS_LOG_FILE = os.getenv('ACCESS_LOG_FILE', 'access.log')
+
+os.makedirs(LOG_DIR, exist_ok=True)
+
+log_level = getattr(logging, LOG_LEVEL, logging.INFO)
+
+root_logger = logging.getLogger()
+root_logger.setLevel(log_level)
+
+# Clear existing handlers to avoid duplicates on reloads
+for h in list(root_logger.handlers):
+    root_logger.removeHandler(h)
+
+formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+# Console handler
+console_handler = logging.StreamHandler()
+console_handler.setLevel(log_level)
+console_handler.setFormatter(formatter)
+root_logger.addHandler(console_handler)
+
+# App file handler (rotating)
+app_file_handler = RotatingFileHandler(
+    filename=os.path.join(LOG_DIR, APP_LOG_FILE),
+    maxBytes=10 * 1024 * 1024,
+    backupCount=5
 )
+app_file_handler.setLevel(log_level)
+app_file_handler.setFormatter(formatter)
+root_logger.addHandler(app_file_handler)
+
+# Access log handler (separate logger)
+access_logger = logging.getLogger('proxy.access')
+access_logger.setLevel(logging.INFO)
+access_file_handler = RotatingFileHandler(
+    filename=os.path.join(LOG_DIR, ACCESS_LOG_FILE),
+    maxBytes=10 * 1024 * 1024,
+    backupCount=5
+)
+access_file_handler.setFormatter(logging.Formatter('%(asctime)s - %(message)s'))
+access_logger.addHandler(access_file_handler)
+
 logger = logging.getLogger(__name__)
 
 # Configuration
@@ -87,7 +130,7 @@ class AnthropicRequest(BaseModel):
     max_tokens: Optional[int] = 4096
     temperature: Optional[float] = 0.7
     stream: Optional[bool] = False
-    system: Optional[str] = None
+    system: Optional[Union[str, List[Dict[str, Any]]]] = None  # Claude Code sends complex system
     stop_sequences: Optional[List[str]] = None
     top_p: Optional[float] = None
     top_k: Optional[int] = None
@@ -106,6 +149,29 @@ class OpenAIRequest(BaseModel):
     top_p: Optional[float] = None
     frequency_penalty: Optional[float] = None
     presence_penalty: Optional[float] = None
+
+
+# ============== Middleware ==============
+
+@app.middleware("http")
+async def access_log_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    client_ip = request.client.host if request.client else "-"
+    ua = request.headers.get("user-agent", "-")
+    method = request.method
+    path = request.url.path
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        length = response.headers.get('content-length', '-')
+        return response
+    except Exception:
+        status = 500
+        length = '-'
+        raise
+    finally:
+        duration_ms = (time.perf_counter() - start) * 1000.0
+        access_logger.info(f'{client_ip} "{method} {path}" {status} {length} {duration_ms:.1f}ms ua="{ua}"')
 
 
 # ============== API Format Detection ==============
@@ -156,9 +222,21 @@ def anthropic_to_openai(request: AnthropicRequest) -> Dict[str, Any]:
     
     # Add system message if present
     if request.system:
+        system_content = request.system
+        
+        # Handle complex system messages from Claude Code
+        if isinstance(system_content, list):
+            # Extract text from system message objects with type='text'
+            text_parts = [
+                item.get('text', '') 
+                for item in system_content 
+                if isinstance(item, dict) and item.get('type') == 'text'
+            ]
+            system_content = ' '.join(text_parts)
+        
         openai_messages.append({
             "role": "system",
-            "content": request.system
+            "content": system_content
         })
     
     # Convert messages
@@ -415,6 +493,8 @@ async def handle_openai_format(request: Request):
             else:
                 target = "openai"
         
+        logger.info(f"Resolved target provider: {target}")
+
         if target == "anthropic":
             # Convert to Anthropic and forward
             anthropic_request = openai_to_anthropic(openai_request)
@@ -456,10 +536,15 @@ async def handle_openai_format(request: Request):
         else:
             # Forward to OpenAI or OpenAI-compatible endpoint
             endpoint = OPENAI_BASE_URL if target == "openai" else CUSTOM_ENDPOINT
+            api_key = OPENAI_API_KEY if target == 'openai' else CUSTOM_API_KEY
+            
             headers = {
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {OPENAI_API_KEY if target == 'openai' else CUSTOM_API_KEY}"
+                "Content-Type": "application/json"
             }
+            
+            # Only add Authorization header if we have an API key
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
             
             if openai_request.stream:
                 # Stream directly
@@ -497,7 +582,56 @@ async def handle_anthropic_format(request: Request):
         body = await request.json()
         anthropic_request = AnthropicRequest(**body)
         
-        logger.info(f"Received Anthropic format request for model: {anthropic_request.model}")
+        # Log request details including sender information
+        client_host = request.client.host if request.client else "unknown"
+        user_agent = request.headers.get("user-agent", "unknown")
+        logger.info(f"========== CLAUDE CODE REQUEST ==========")
+        logger.info(f"Sender IP: {client_host}")
+        logger.info(f"User-Agent: {user_agent}")
+        logger.info(f"Model: {anthropic_request.model}")
+        
+        # Log system prompt in detail
+        if anthropic_request.system:
+            logger.info(f"System prompt type: {type(anthropic_request.system).__name__}")
+            
+            # Save full system prompt to file for analysis
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            system_log_file = f"system_prompts/claude_code_{timestamp}.json"
+            
+            # Create directory if it doesn't exist
+            os.makedirs("system_prompts", exist_ok=True)
+            
+            # Save the full system prompt
+            with open(system_log_file, "w") as f:
+                if isinstance(anthropic_request.system, list):
+                    json.dump({"type": "list", "content": anthropic_request.system}, f, indent=2)
+                else:
+                    json.dump({"type": "string", "content": anthropic_request.system}, f, indent=2)
+            
+            logger.info(f"Full system prompt saved to: {system_log_file}")
+            
+            if isinstance(anthropic_request.system, list):
+                logger.info(f"System prompt has {len(anthropic_request.system)} parts:")
+                for i, part in enumerate(anthropic_request.system):
+                    if isinstance(part, dict):
+                        part_type = part.get('type', 'unknown')
+                        logger.info(f"  Part {i+1}: type='{part_type}'")
+                        if part_type == 'text':
+                            text_content = part.get('text', '')
+                            # Log first 500 chars of each text part
+                            preview = text_content[:500] + "..." if len(text_content) > 500 else text_content
+                            logger.info(f"    Text preview: {preview}")
+                    else:
+                        logger.info(f"  Part {i+1}: {part}")
+            else:
+                # Simple string system prompt
+                preview = anthropic_request.system[:500] + "..." if len(anthropic_request.system) > 500 else anthropic_request.system
+                logger.info(f"System prompt (string): {preview}")
+        else:
+            logger.info("No system prompt provided")
+        
+        logger.info(f"Messages: {len(anthropic_request.messages)} message(s)")
+        logger.info(f"===========================================")
         
         # Determine target provider
         target = TARGET_PROVIDER
@@ -508,15 +642,22 @@ async def handle_anthropic_format(request: Request):
             else:
                 target = "anthropic"
         
+        logger.info(f"Resolved target provider: {target}")
+
         if target in ["openai", "custom"]:
             # Convert to OpenAI and forward
             openai_request = anthropic_to_openai(anthropic_request)
             
             endpoint = OPENAI_BASE_URL if target == "openai" else CUSTOM_ENDPOINT
+            api_key = OPENAI_API_KEY if target == 'openai' else CUSTOM_API_KEY
+            
             headers = {
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {OPENAI_API_KEY if target == 'openai' else CUSTOM_API_KEY}"
+                "Content-Type": "application/json"
             }
+            
+            # Only add Authorization header if we have an API key
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
             
             if anthropic_request.stream:
                 # Streaming response
@@ -663,5 +804,5 @@ if __name__ == "__main__":
         app,
         host=PROXY_HOST,
         port=PROXY_PORT,
-        log_level="info"
+        log_level=LOG_LEVEL.lower()
     )
