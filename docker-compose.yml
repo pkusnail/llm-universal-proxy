@@ -1,29 +1,44 @@
 version: '3.8'
 
 services:
-  claude-qwen-proxy:
+  llm-universal-proxy:
     build: .
-    container_name: claude-qwen-proxy
+    container_name: llm-universal-proxy
     ports:
-      - "8080:8080"
+      - "8000:8000"
     environment:
-      - QWEN_ENDPOINT=${QWEN_ENDPOINT:-http://192.168.14.244:8013/v1}
-      - QWEN_MODEL=${QWEN_MODEL:-Qwen3-Omni-30B-A3B-Thinking}
+      # Server configuration
       - PROXY_HOST=0.0.0.0
-      - PROXY_PORT=8080
-      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PROXY_PORT=8000
+      - TARGET_PROVIDER=${TARGET_PROVIDER:-auto}
+      
+      # OpenAI configuration
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4-turbo-preview}
+      
+      # Anthropic configuration
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-3-opus-20240229}
+      
+      # Custom endpoint configuration
+      - CUSTOM_ENDPOINT=${CUSTOM_ENDPOINT:-http://localhost:11434/v1}
+      - CUSTOM_MODEL=${CUSTOM_MODEL:-llama2}
+      - CUSTOM_API_KEY=${CUSTOM_API_KEY:-}
+      
     restart: unless-stopped
     networks:
-      - claude-qwen-net
+      - llm-proxy-net
     healthcheck:
-      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8080/').raise_for_status()"]
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/').raise_for_status()"]
       interval: 30s
       timeout: 3s
       retries: 3
       start_period: 5s
     volumes:
-      - ./logs:/app/logs  # 可选：挂载日志目录
+      - ./logs:/app/logs  # Optional: Mount log directory
 
 networks:
-  claude-qwen-net:
+  llm-proxy-net:
     driver: bridge

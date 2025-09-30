@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Setup script for Claude-Qwen Proxy
+Setup script for LLM Universal Proxy
 """
 
 from setuptools import setup, find_packages
@@ -23,25 +23,25 @@ with open("requirements.txt", "r", encoding="utf-8") as f:
                 requirements.append(line)
 
 setup(
-    name="claude-qwen-proxy",
+    name="llm-universal-proxy",
     version="1.0.0",
-    author="Claude-Qwen Proxy Contributors",
-    author_email="your-email@example.com",
-    description="A proxy server bridging Claude Code with self-hosted Qwen3 models",
+    author="pkusnail",
+    author_email="seahkweehwatony@gmail.com",
+    description="Universal bidirectional proxy for LLM APIs - seamlessly translate between OpenAI, Anthropic, and other formats",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/claude-qwen-proxy",
+    url="https://github.com/pkusnail/llm-universal-proxy",
     project_urls={
-        "Bug Tracker": "https://github.com/yourusername/claude-qwen-proxy/issues",
-        "Documentation": "https://github.com/yourusername/claude-qwen-proxy#readme",
-        "Source Code": "https://github.com/yourusername/claude-qwen-proxy",
+        "Bug Tracker": "https://github.com/pkusnail/llm-universal-proxy/issues",
+        "Documentation": "https://github.com/pkusnail/llm-universal-proxy#readme",
+        "Source Code": "https://github.com/pkusnail/llm-universal-proxy",
     },
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
         "Topic :: Software Development :: Libraries :: Application Frameworks",
         "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
-        "License :: OSI Approved :: MIT License",
+        "License :: Other/Proprietary License",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.8",
         "Programming Language :: Python :: 3.9",
@@ -51,7 +51,8 @@ setup(
         "Operating System :: OS Independent",
         "Framework :: FastAPI",
     ],
-    packages=find_packages(),
+    packages=find_packages(where="src"),
+    package_dir={"": "src"},
     python_requires=">=3.8",
     install_requires=requirements,
     extras_require={
