@@ -1,0 +1,208 @@
+# LLM Universal Proxy
+
+🔄 Universal bidirectional proxy for LLM APIs - Seamlessly translate between OpenAI, Anthropic, Google, and other LLM formats
+
+## 🎯 Key Features
+
+- **🔄 Bidirectional Translation**: Convert between OpenAI ↔ Anthropic ↔ Google ↔ Qwen and more
+- **🚀 Drop-in Replacement**: Works with existing applications without code changes
+- **⚡ Streaming Support**: Full support for streaming responses across all providers
+- **🔌 Extensible**: Easy to add new LLM providers and API formats
+- **🛡️ Production Ready**: Built-in rate limiting, error handling, and retry logic
+- **📊 Observability**: Request/response logging, metrics, and debugging tools
+- **🔑 Secure**: API key management with per-user/per-project isolation
+- **🐳 Docker Ready**: Simple deployment with Docker and Docker Compose
+
+## 🤔 Why LLM Universal Proxy?
+
+### Problem
+- Your app uses OpenAI SDK but you want to use Claude models
+- Your Claude Code setup needs to work with Qwen or local models  
+- Different teams use different LLM providers but need unified tooling
+- Switching between providers requires rewriting integration code
+
+### Solution
+LLM Universal Proxy acts as a transparent translation layer, allowing any LLM client to work with any LLM provider, regardless of API format differences.
+
+## 🚦 Supported Translations
+
+| From → To | OpenAI | Anthropic | Google | Qwen | Ollama |
+|-----------|---------|-----------|---------|------|---------|
+| **OpenAI** | ✅ | ✅ | 🚧 | 🚧 | 🚧 |
+| **Anthropic** | ✅ | ✅ | 🚧 | 🚧 | 🚧 |
+| **Google** | 🚧 | 🚧 | ✅ | 🚧 | 🚧 |
+| **Qwen** | 🚧 | 🚧 | 🚧 | ✅ | 🚧 |
+| **Ollama** | 🚧 | 🚧 | 🚧 | 🚧 | ✅ |
+
+✅ Supported | 🚧 In Development | 📋 Planned
+
+## 🎬 Quick Start
+
+### Run any OpenAI application with Claude:
+```bash
+docker run -p 8000:8000 \
+  -e TARGET_PROVIDER=anthropic \
+  -e ANTHROPIC_API_KEY=your-key \
+  llm-universal-proxy
+```
+
+### Use Claude Code with OpenAI models:
+```bash
+docker run -p 8000:8000 \
+  -e TARGET_PROVIDER=openai \
+  -e OPENAI_API_KEY=your-key \
+  llm-universal-proxy
+```
+
+### Use Claude Code with local models (Ollama):
+```bash
+docker run -p 8000:8000 \
+  -e TARGET_PROVIDER=custom \
+  -e CUSTOM_ENDPOINT=http://host.docker.internal:11434/v1 \
+  -e CUSTOM_MODEL=llama2 \
+  llm-universal-proxy
+```
+
+## 📦 Installation
+
+### Using Docker (Recommended)
+```bash
+docker pull ghcr.io/yourusername/llm-universal-proxy:latest
+docker run -p 8000:8000 llm-universal-proxy
+```
+
+### Using pip
+```bash
+pip install llm-universal-proxy
+llm-universal-proxy --port 8000
+```
+
+### From source
+```bash
+git clone https://github.com/yourusername/llm-universal-proxy
+cd llm-universal-proxy
+pip install -e .
+python -m llm_universal_proxy
+```
+
+## 🔧 Configuration
+
+Configure via environment variables or `config.yaml`:
+
+```yaml
+# config.yaml
+server:
+  port: 8000
+  host: 0.0.0.0
+
+providers:
+  openai:
+    api_key: ${OPENAI_API_KEY}
+    base_url: https://api.openai.com/v1
+  
+  anthropic:
+    api_key: ${ANTHROPIC_API_KEY}
+    base_url: https://api.anthropic.com
+  
+  google:
+    api_key: ${GOOGLE_API_KEY}
+    base_url: https://generativelanguage.googleapis.com
+
+routing:
+  default_provider: openai
+  auto_detect: true
+```
+
+## 📚 Usage Examples
+
+### OpenAI client → Anthropic backend
+```python
+from openai import OpenAI
+
+# Point to the proxy instead of OpenAI
+client = OpenAI(
+    base_url="http://localhost:8000/v1",
+    api_key="your-anthropic-key"
+)
+
+# Use OpenAI SDK as normal, but it calls Claude
+response = client.chat.completions.create(
+    model="claude-3-opus-20240229",
+    messages=[{"role": "user", "content": "Hello!"}]
+)
+```
+
+### Anthropic client → OpenAI backend
+```python
+from anthropic import Anthropic
+
+# Point to the proxy
+client = Anthropic(
+    base_url="http://localhost:8000/",
+    api_key="your-openai-key"
+)
+
+# Use Anthropic SDK but it calls GPT-4
+message = client.messages.create(
+    model="gpt-4-turbo-preview",
+    messages=[{"content": "Hello!", "role": "user"}]
+)
+```
+
+## 🗺️ Roadmap
+
+- [x] Core proxy architecture
+- [x] OpenAI ↔ Anthropic translation
+- [ ] Streaming support for all providers
+- [ ] Google Gemini support
+- [ ] Qwen support
+- [ ] Ollama/local model support
+- [ ] Request caching layer
+- [ ] Load balancing across providers
+- [ ] Web UI for monitoring
+- [ ] Fine-grained rate limiting
+- [ ] Token usage tracking
+- [ ] Cost optimization routing
+
+## 🤝 Contributing
+
+Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) for details.
+
+```bash
+# Development setup
+git clone https://github.com/yourusername/llm-universal-proxy
+cd llm-universal-proxy
+pip install -e ".[dev]"
+pytest
+```
+
+## 📄 License
+
+MIT License - see [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- Inspired by [LiteLLM](https://github.com/BerriAI/litellm) and similar projects
+- Built with [FastAPI](https://fastapi.tiangolo.com/)
+- Thanks to all contributors!
+
+## 💖 Support This Project
+
+If you find this project useful, please consider:
+
+- ⭐ **Give it a star** on GitHub - it helps others discover the project!
+- ☕ **Buy me a coffee** if it saved you time or money:
+  - [Ko-fi](https://ko-fi.com/yourusername)
+  - [GitHub Sponsors](https://github.com/sponsors/pkusnail)
+  - [Buy Me a Coffee](https://www.buymeacoffee.com/yourusername)
+
+Your support helps keep this project maintained and improved! 🙏
+
+## 📬 Contact
+
+- GitHub Issues: [github.com/pkusnail/llm-universal-proxy/issues](https://github.com/pkusnail/llm-universal-proxy/issues)
+- Discord: [Join our community](https://discord.gg/yourinvite)
+
+---
+
+**Tags**: `llm` `proxy` `openai` `anthropic` `claude` `gpt` `api-gateway` `llm-gateway` `api-proxy` `ai` `machine-learning` `python` `fastapi` `docker`

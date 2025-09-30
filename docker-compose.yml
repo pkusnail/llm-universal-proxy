@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  claude-qwen-proxy:
+    build: .
+    container_name: claude-qwen-proxy
+    ports:
+      - "8080:8080"
+    environment:
+      - QWEN_ENDPOINT=${QWEN_ENDPOINT:-http://192.168.14.244:8013/v1}
+      - QWEN_MODEL=${QWEN_MODEL:-Qwen3-Omni-30B-A3B-Thinking}
+      - PROXY_HOST=0.0.0.0
+      - PROXY_PORT=8080
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+    networks:
+      - claude-qwen-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8080/').raise_for_status()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    volumes:
+      - ./logs:/app/logs  # 可选：挂载日志目录
+
+networks:
+  claude-qwen-net:
+    driver: bridge
